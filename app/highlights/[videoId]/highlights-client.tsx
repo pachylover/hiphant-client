@@ -61,7 +61,7 @@ export function HighlightsClient({
   // 열려 있는 SSE 연결을 닫기 위한 핸들
   const unsubscribeRef = useRef<(() => void) | null>(null)
 
-  // 분당 채팅량을 불러옵니다. 채팅이 하나도 없으면 "채팅 다시 불러오기" 가 활성화됩니다.
+  // 분당 채팅량을 불러옵니다. 기존 하이라이트가 있고 채팅이 없으면 재수집할 수 있습니다.
   const loadTimeline = useCallback(async () => {
     setIsTimelineLoading(true)
     const data = await fetchChatTimeline(videoId)
@@ -189,6 +189,7 @@ export function HighlightsClient({
     const ids = new Set(added.map(item => String(item.id)))
     setHighlightItems(items => [...items.filter(item => !ids.has(String(item.id))), ...added])
   }
+  const hasHighlights = highlightItems.length > 0
   const hasAutomaticHighlights = highlightItems.some(item => ["NORMAL", "LAUGH", "QUESTION"].includes(item.highlightType))
   const hasNoChats = timeline !== null && timeline.totalChats === 0
   const isBusy = isProcessing || isReloadingChats || isCreatingHighlights
@@ -207,21 +208,26 @@ export function HighlightsClient({
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             <ChatSearchDialog videoId={videoId} />
-            {/* 저장된 채팅이 없을 때만 활성화된다 (채팅은 일정 기간이 지나면 사라짐) */}
-            <Button
-              variant="outline"
-              className="gap-2"
-              onClick={handleReloadChats}
-              disabled={!hasNoChats || isBusy}
-              title={
-                hasNoChats
-                  ? "치지직에서 이 영상의 채팅을 다시 수집합니다"
-                  : "저장된 채팅이 있어 다시 불러올 필요가 없습니다"
-              }
-            >
-              <RotateCw className={isReloadingChats ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
-              채팅 다시 불러오기
-            </Button>
+            {hasHighlights ? (
+              <Button
+                variant="outline"
+                className="gap-2"
+                onClick={handleReloadChats}
+                disabled={isLoading || !hasNoChats || isBusy}
+                title={
+                  hasNoChats
+                    ? "치지직에서 이 영상의 채팅을 다시 수집합니다"
+                    : "저장된 채팅이 있어 다시 불러올 필요가 없습니다"
+                }
+              >
+                <RotateCw className={isReloadingChats ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+                채팅 다시 불러오기
+              </Button>
+            ) : (
+              <Button onClick={handleCreateHighlights} disabled={isLoading || isBusy}>
+                {isBusy ? "생성 중..." : "하이라이트 생성"}
+              </Button>
+            )}
           </div>
         </div>
 
@@ -246,7 +252,7 @@ export function HighlightsClient({
                   <EmptyTitle>하이라이트가 아직 없습니다</EmptyTitle>
                   <EmptyDescription>아래 버튼을 눌러 하이라이트를 생성해주세요.</EmptyDescription>
                   <div className="pt-2">
-                    <Button size="lg" onClick={handleCreateHighlights} disabled={isCreatingHighlights || isProcessing || isLoading}>
+                    <Button size="lg" onClick={handleCreateHighlights} disabled={isBusy || isLoading}>
                       {isCreatingHighlights || isProcessing ? "생성 중..." : "하이라이트 생성"}
                     </Button>
                   </div>
@@ -278,8 +284,9 @@ export function HighlightsClient({
             <EmptyContent>
               <EmptyTitle>저장된 채팅이 없습니다</EmptyTitle>
               <EmptyDescription>
-                채팅은 일정 기간이 지나면 삭제됩니다. 위의 &quot;채팅 다시 불러오기&quot; 버튼으로 다시 수집하면 분당
-                채팅량 그래프를 볼 수 있습니다.
+                {hasHighlights
+                  ? '채팅은 일정 기간이 지나면 삭제됩니다. 위의 "채팅 다시 불러오기" 버튼으로 다시 수집하면 분당 채팅량 그래프를 볼 수 있습니다.'
+                  : '"하이라이트 생성" 버튼을 누르면 채팅을 수집하고 하이라이트를 생성합니다.'}
               </EmptyDescription>
             </EmptyContent>
           </Empty>
