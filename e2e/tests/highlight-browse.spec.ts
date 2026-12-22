@@ -159,3 +159,31 @@ test('목록 API가 응답하지 않아도 제한 시간 후 오류 표시 및 �
   await expect(page.locator('[data-loading-overlay], [data-page-loading]')).toHaveCount(0)
   await expect(page.getByRole('button', { name: '검색', exact: true })).toBeEnabled()
 })
+
+test('하이라이트가 없으면 재수집 대신 생성 요청을 보낸다', async ({ page }) => {
+  await page.route('**/api/v1/highlights/action-empty', async route => {
+    if (route.request().method() === 'POST') await route.fulfill({ status: 201, json: {} })
+    else await route.continue()
+  })
+  await page.route('**/api/v1/highlights/action-empty/stream', route => route.fulfill({
+    contentType: 'text/event-stream', body: ': waiting\n\n',
+  }))
+  await page.goto('/highlights/action-empty')
+  const create = page.getByRole('button', { name: '하이라이트 생성', exact: true }).first()
+  await expect(create).toBeEnabled()
+  await expect(page.getByRole('button', { name: '채팅 다시 불러오기' })).toHaveCount(0)
+  await expect(page.getByText('"하이라이트 생성" 버튼을 누르면 채팅을 수집하고 하이라이트를 생성합니다.')).toBeVisible()
+  const request = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/v1/highlights/action-empty'))
+  await create.click()
+  await request
+  await expect(page.getByRole('button', { name: '생성 중...', exact: true }).first()).toBeDisabled()
+})
+
+test('하이라이트가 있으면 재수집을 표시하고 저장된 채팅 유무로 활성화한다', async ({ page }) => {
+  await page.goto('/highlights/action-existing')
+  await expect(page.getByRole('button', { name: '채팅 다시 불러오기' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: '하이라이트 생성', exact: true })).toHaveCount(0)
+  await page.goto('/highlights/action-chats')
+  await expect(page.getByText('채팅 분포를 불러오는 중입니다')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '채팅 다시 불러오기' })).toBeDisabled()
+})

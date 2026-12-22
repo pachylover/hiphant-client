@@ -8,6 +8,13 @@ http.createServer((req, res) => {
   const query = url.searchParams.get('query') || ''
   if (query === '오류') { res.writeHead(503); res.end('{}'); return }
   let body = { resultCode: 200, list: [], count: 0 }
+  if (url.pathname.startsWith('/api/v1/videos/action-')) {
+    body = { data: { videoNo: 123, title: 'Action fixture', duration: 600 } }
+  } else if (url.pathname.startsWith('/api/v1/highlights/action-')) {
+    body = { resultCode: 200, list: url.pathname.endsWith('action-empty') ? [] : [{ id: 1, minute: 60000, start: 30000, end: 90000, highlightType: 'NORMAL' }] }
+  } else if (url.pathname.startsWith('/api/v1/chats/action-')) {
+    body = { data: { points: [], totalChats: url.pathname.includes('action-chats/') ? 10 : 0, peakCount: 0, processing: false } }
+  }
   if (url.pathname === '/api/v1/highlights/recent') {
     body = { resultCode: 200, count: 6, list: items.slice(0, 6) }
   } else if (url.pathname === '/api/v1/highlights') {
